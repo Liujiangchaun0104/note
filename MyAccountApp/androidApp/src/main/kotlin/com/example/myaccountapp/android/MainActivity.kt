@@ -20,6 +20,12 @@ class MainActivity : ComponentActivity() {
         private const val TAG = "MainActivity"
     }
 
+    /**
+     * 标记是否已经在本次会话中提示过用户去开启通知监听权限。
+     * 避免每次 onResume 都跳转设置页，导致用户陷入死循环。
+     */
+    private var hasPromptedForNotificationAccess = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -38,25 +44,20 @@ class MainActivity : ComponentActivity() {
         // 立即请求所有权限（不等待UI）
         Log.d(TAG, "立即请求权限...")
         requestStoragePermissions()
-        
-        // 延迟一段时间后打开通知监听设置
-        window.decorView.post {
-            Log.d(TAG, "UI ready, opening notification listener settings...")
-            openNotificationListenerSettings()
-        }
 
         Log.d(TAG, "✅ onCreate completed")
     }
-    
+
     override fun onResume() {
         super.onResume()
         Log.d(TAG, "📱 onResume called")
-        // 在应用恢复时再次检查通知监听权限
+        // 在应用恢复时检查通知监听权限。
+        // 仅当未授权且本次会话尚未提示过时，才跳转设置页，避免无限循环。
         window.decorView.post {
             checkAndEnableNotificationListener()
         }
     }
-    
+
     private fun requestStoragePermissions() {
         Log.d(TAG, "📋 Checking storage and notification permissions...")
 
@@ -139,21 +140,21 @@ class MainActivity : ComponentActivity() {
             Log.d(TAG, "✨ All storage permissions already granted")
         }
     }
-    
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        
+
         Log.d(TAG, "onRequestPermissionsResult: requestCode=$requestCode")
-        
+
         if (requestCode == PERMISSION_REQUEST_CODE) {
             for (i in permissions.indices) {
                 val permission = permissions[i]
                 val result = if (i < grantResults.size) grantResults[i] else PackageManager.PERMISSION_DENIED
-                
+
                 if (result == PackageManager.PERMISSION_GRANTED) {
                     Log.d(TAG, "✅ GRANTED: $permission")
                 } else {
@@ -163,55 +164,78 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * 打开系统的"通知使用权"设置页。
+     *
+     * 注意：不要使用 FLAG_ACTIVITY_CLEAR_TASK，否则会清空 App 自身的任务栈，
+     * 用户从设置页返回时会被带到桌面而不是 App 内部，造成"App 一打开就消失"的体验。
+     */
     private fun openNotificationListenerSettings() {
         Log.d(TAG, "🔔 Attempting to open notification listener settings...")
         try {
-            // 尝试打开通知监听设置
             val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             startActivity(intent)
             Log.d(TAG, "✅ Opened notification listener settings (ACTION_NOTIFICATION_LISTENER_SETTINGS)")
         } catch (e: Exception) {
             Log.e(TAG, "❌ Failed to open notification listener settings: ${e.localizedMessage}")
-            // 尝试备选方案 - 打开应用通知设置
+            // 备选方案：打开应用详情页
             try {
-                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                intent.putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                intent.putExtra(Settings.EXTRA_CHANNEL_ID, "expense_listener_service")
-                intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                intent.data = android.net.Uri.fromParts("package", packageName, null)
                 startActivity(intent)
-                Log.d(TAG, "✅ Opened app notification settings (ACTION_APP_NOTIFICATION_SETTINGS)")
+                Log.d(TAG, "✅ Opened app details settings as fallback")
             } catch (e2: Exception) {
-                Log.e(TAG, "❌ Backup method also failed: ${e2.localizedMessage}")
-                // 最后的备选方案 - 打开应用权限设置
-                try {
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                    intent.data = android.net.Uri.fromParts("package", packageName, null)
-                    intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-                    startActivity(intent)
-                    Log.d(TAG, "✅ Opened app details settings (ACTION_APPLICATION_DETAILS_SETTINGS)")
-                } catch (e3: Exception) {
-                    Log.e(TAG, "❌ All methods failed: ${e3.localizedMessage}")
-                }
+                Log.e(TAG, "❌ All methods failed: ${e2.localizedMessage}")
             }
+        }
+    }
+
+    /**
+     * 判断当前应用的 NotificationListenerService 是否已被用户授权。
+     */
+    private fun isNotificationListenerEnabled(): Boolean {
+        return try {
+            val componentName = ComponentName(this, NotificationService::class.java)
+            val flat = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+            val enabled = flat != null && (flat.contains(componentName.flattenToString()) ||
+                flat.contains(componentName.flattenToShortString()))
+            Log.d(TAG, "🔎 Notification listener enabled = $enabled (flat=$flat)")
+            enabled
+        } catch (e: Exception) {
+            Log.e(TAG, "❌ Error reading enabled_notification_listeners: ${e.localizedMessage}", e)
+            false
         }
     }
 
     private fun checkAndEnableNotificationListener() {
         try {
             Log.d(TAG, "🔎 Checking notification listener service status...")
-            
-            val componentName = ComponentName(this, NotificationService::class.java)
-            val cn = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-            
-            if (cn == null || !cn.contains(componentName.flattenToString())) {
-                Log.d(TAG, "❌ Notification listener service NOT enabled")
-                Log.d(TAG, "ℹ️ Current listeners: $cn")
-                Log.d(TAG, "📍 Please manually enable: Settings → Apps → Special App Access → Notification Access → Enable '串串小记'")
-                // 再次尝试打开设置
+
+            if (isNotificationListenerEnabled()) {
+                Log.d(TAG, "✅ Notification listener service is ENABLED and active")
+                // 主动请求系统重新绑定监听器，确保服务被立即拉起（API 24+）
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                        android.service.notification.NotificationListenerService.requestRebind(
+                            ComponentName(this, NotificationService::class.java)
+                        )
+                        Log.d(TAG, "🔄 requestRebind() called")
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "⚠️ requestRebind failed: ${e.localizedMessage}")
+                }
+                hasPromptedForNotificationAccess = false
+                return
+            }
+
+            Log.d(TAG, "❌ Notification listener service NOT enabled")
+            // 仅在本次会话中第一次发现未授权时跳转一次，避免死循环
+            if (!hasPromptedForNotificationAccess) {
+                hasPromptedForNotificationAccess = true
+                Log.d(TAG, "📍 Prompting user to enable notification access (one-shot)")
                 openNotificationListenerSettings()
             } else {
-                Log.d(TAG, "✅ Notification listener service is ENABLED and active")
+                Log.d(TAG, "ℹ️ Already prompted this session; not re-opening settings to avoid loop")
             }
         } catch (e: Exception) {
             Log.e(TAG, "❌ Error checking notification listener service: ${e.localizedMessage}", e)
