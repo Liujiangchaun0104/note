@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(adb devices *)",
+      "Bash(where adb *)",
+      "Bash(dir \"C:\\\\Users\\\\Liu\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\platform-tools\\\\adb.exe\")",
+      "Bash(C:\\\\Users\\\\Liu\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\platform-tools\\\\adb.exe install *)",
+      "Bash(C:\\\\Users\\\\Liu\\\\AppData\\\\Local\\\\Android\\\\Sdk\\\\platform-tools\\\\adb.exe uninstall *)"
+    ]
+  }
+}

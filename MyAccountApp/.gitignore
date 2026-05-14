@@ -1,0 +1,136 @@
+# Android 构建和 IDE 相关
+.gradle/
+.idea/
+*.iml
+*.apk
+*.ap_
+*.dex
+*.class
+*.jar
+*.aar
+*.zip
+
+# Gradle
+build/
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+
+# Local configuration files
+local.properties
+gradle.properties.local
+
+# 日志文件
+*.log
+*.txt
+logs/
+myaccount_debug_log.txt
+myaccount_live_log.txt
+myaccount_log.txt
+myaccount_log_readable.txt
+myaccount_recent_log.txt
+dev_log.txt
+dev_log_pid.txt
+dev_full_log.txt
+dev_log_after_grant.txt
+dev_log_after_manual_grant_2.txt
+dev_app_matches.txt
+dev_pay_matches.txt
+notif_dump.txt
+dumpsys_notification.txt
+pm_dump_dev.txt
+build_log.txt
+build_output.log
+
+# 过期的数据库文件
+*.db
+after_app.db
+after_app_bin.db
+app.db
+app_dev.db
+app_device_latest.db
+app_device_latest_v2.db
+app_dev_after_push.db
+app_dev_latest.db
+app_dev_merged.db
+app_dev_raw.db
+app_orig_latest.db
+app_orig_raw.db
+app_temp.db
+app_verify.db
+
+# 编码数据库文件
+*.b64
+app_db_base64.txt
+app_verify.b64
+db_to_push.b64
+
+# 导出数据文件
+*.jsonl
+*.csv
+after_expenses.jsonl
+after_expenses_raw.txt
+after_expenses_utf8.jsonl
+before_expenses.jsonl
+before_expenses_utf8.jsonl
+all_expenses_complete.jsonl
+all_expenses_merged.csv
+all_expenses_merged.jsonl
+app_device_export.jsonl
+
+# 列表和清单文件
+*_list.txt
+*_ids.txt
+dbs_orig_list.txt
+files_dev_list.txt
+files_orig_list.txt
+shared_prefs_dev_list.txt
+shared_prefs_orig_list.txt
+dev_pkg.txt
+orig_pkg.txt
+after_ids.txt
+before_ids.txt
+
+# 调试和构建脚本
+*.py
+build_check.ps1
+build.ps1
+cleanup.ps1
+check_all_dbs.py
+check_db_structure.py
+clear_file.py
+decode_db.py
+export_all_data.py
+import_all_data.py
+inspect_db.py
+inspect_raw_db.py
+merge_all_databases.py
+prepare_push_db.py
+query_device_db.py
+validate_app.py
+verify_sync.py
+fix.py
+
+# 调试文件夹
+dev_files/
+orig_files/
+
+# 其他
+information.txt
+installed.apk
+
+# 操作系统相关
+.DS_Store
+Thumbs.db
+
+# IDE 相关
+.vscode/
+*.swp
+*.swo
+*~
+
+# 其他日志和临时文件
+*.tmp
+*.temp
+*.bak
+*.orig

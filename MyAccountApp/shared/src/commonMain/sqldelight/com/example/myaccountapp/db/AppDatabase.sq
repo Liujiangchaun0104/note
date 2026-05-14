@@ -1,0 +1,81 @@
+CREATE TABLE ExpenseEntity (
+    id TEXT NOT NULL PRIMARY KEY,
+    amount REAL NOT NULL,
+    timestamp INTEGER NOT NULL,
+    source TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT '其他',
+    note TEXT NOT NULL
+);
+
+CREATE TABLE UserProfileEntity (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    age INTEGER NOT NULL,
+    birthDate TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    company TEXT NOT NULL,
+    position TEXT NOT NULL,
+    bio TEXT NOT NULL
+);
+
+CREATE TABLE CheckInTaskEntity (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    createdAt INTEGER NOT NULL,
+    lastCompletedAt INTEGER,
+    completionStreak INTEGER NOT NULL DEFAULT 0,
+    isCompletedToday INTEGER NOT NULL DEFAULT 0
+);
+
+insertExpense:
+INSERT OR REPLACE INTO ExpenseEntity(id, amount, timestamp, source, category, note)
+VALUES (?, ?, ?, ?, ?, ?);
+
+selectAllExpenses:
+SELECT * FROM ExpenseEntity ORDER BY timestamp DESC;
+
+sumAllExpenses: 
+SELECT SUM(amount) AS total FROM ExpenseEntity;
+
+sumByCategory:
+SELECT category, SUM(amount) AS total FROM ExpenseEntity GROUP BY category;
+
+deleteExpenseById:
+DELETE FROM ExpenseEntity WHERE id = ?;
+
+deleteAllExpenses:
+DELETE FROM ExpenseEntity;
+
+insertOrUpdateUserProfile:
+INSERT OR REPLACE INTO UserProfileEntity(id, name, email, age, birthDate, phone, company, position, bio)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+selectUserProfile:
+SELECT * FROM UserProfileEntity WHERE id = ?;
+
+selectAllUserProfiles:
+SELECT * FROM UserProfileEntity;
+
+insertOrUpdateCheckInTask:
+INSERT OR REPLACE INTO CheckInTaskEntity(id, name, createdAt, lastCompletedAt, completionStreak, isCompletedToday)
+VALUES (?, ?, ?, ?, ?, ?);
+
+selectAllCheckInTasks:
+SELECT * FROM CheckInTaskEntity ORDER BY isCompletedToday ASC, lastCompletedAt DESC;
+
+selectCheckInTaskById:
+SELECT * FROM CheckInTaskEntity WHERE id = ?;
+
+updateCheckInTaskCompletion:
+UPDATE CheckInTaskEntity SET lastCompletedAt = ?, completionStreak = ?, isCompletedToday = ? WHERE id = ?;
+
+updateCheckInTaskStreak:
+UPDATE CheckInTaskEntity SET completionStreak = ? WHERE id = ?;
+
+resetCheckInTaskDaily:
+UPDATE CheckInTaskEntity SET isCompletedToday = 0 WHERE lastCompletedAt < ?;
+
+deleteCheckInTaskById:
+DELETE FROM CheckInTaskEntity WHERE id = ?;
+
