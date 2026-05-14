@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.service.notification.NotificationListenerService
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.app.ActivityCompat
@@ -38,16 +39,20 @@ class MainActivity : ComponentActivity() {
         // 立即请求所有权限（不等待UI）
         Log.d(TAG, "立即请求权限...")
         requestStoragePermissions()
-        
+
         // 延迟一段时间后打开通知监听设置
         window.decorView.post {
-            Log.d(TAG, "UI ready, opening notification listener settings...")
-            openNotificationListenerSettings()
+            if (!isNotificationListenerEnabled()) {
+                Log.d(TAG, "UI ready, notification listener NOT enabled; opening settings...")
+                openNotificationListenerSettings()
+            } else {
+                Log.d(TAG, "UI ready, notification listener already enabled; skip settings")
+            }
         }
 
         Log.d(TAG, "✅ onCreate completed")
     }
-    
+
     override fun onResume() {
         super.onResume()
         Log.d(TAG, "📱 onResume called")
@@ -56,7 +61,7 @@ class MainActivity : ComponentActivity() {
             checkAndEnableNotificationListener()
         }
     }
-    
+
     private fun requestStoragePermissions() {
         Log.d(TAG, "📋 Checking storage and notification permissions...")
 
@@ -139,21 +144,21 @@ class MainActivity : ComponentActivity() {
             Log.d(TAG, "✨ All storage permissions already granted")
         }
     }
-    
+
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        
+
         Log.d(TAG, "onRequestPermissionsResult: requestCode=$requestCode")
-        
+
         if (requestCode == PERMISSION_REQUEST_CODE) {
             for (i in permissions.indices) {
                 val permission = permissions[i]
                 val result = if (i < grantResults.size) grantResults[i] else PackageManager.PERMISSION_DENIED
-                
+
                 if (result == PackageManager.PERMISSION_GRANTED) {
                     Log.d(TAG, "✅ GRANTED: $permission")
                 } else {
@@ -200,21 +205,27 @@ class MainActivity : ComponentActivity() {
     private fun checkAndEnableNotificationListener() {
         try {
             Log.d(TAG, "🔎 Checking notification listener service status...")
-            
-            val componentName = ComponentName(this, NotificationService::class.java)
-            val cn = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
-            
-            if (cn == null || !cn.contains(componentName.flattenToString())) {
+
+            if (!isNotificationListenerEnabled()) {
                 Log.d(TAG, "❌ Notification listener service NOT enabled")
-                Log.d(TAG, "ℹ️ Current listeners: $cn")
+                Log.d(TAG, "ℹ️ Current listeners: ${Settings.Secure.getString(contentResolver, "enabled_notification_listeners")}")
                 Log.d(TAG, "📍 Please manually enable: Settings → Apps → Special App Access → Notification Access → Enable '串串小记'")
                 // 再次尝试打开设置
                 openNotificationListenerSettings()
             } else {
                 Log.d(TAG, "✅ Notification listener service is ENABLED and active")
+                val componentName = ComponentName(this, NotificationService::class.java)
+                Log.d(TAG, "🔄 Requesting notification listener rebind: ${componentName.flattenToString()}")
+                NotificationListenerService.requestRebind(componentName)
             }
         } catch (e: Exception) {
             Log.e(TAG, "❌ Error checking notification listener service: ${e.localizedMessage}", e)
         }
+    }
+
+    private fun isNotificationListenerEnabled(): Boolean {
+        val componentName = ComponentName(this, NotificationService::class.java)
+        val cn = Settings.Secure.getString(contentResolver, "enabled_notification_listeners")
+        return cn?.contains(componentName.flattenToString()) == true
     }
 }
